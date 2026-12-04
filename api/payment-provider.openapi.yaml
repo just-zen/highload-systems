@@ -1,0 +1,166 @@
+openapi: 3.1.0
+info:
+  title: payment-provider
+  version: 1.0.0
+  description: Требуемый интерфейс платёжного партнёра. В пределах договора ключ поездки однозначно задаёт платёж.
+    Неизвестный результат можно повторно запросить тем же PUT. Одинаковый ключ с другими полями даёт 409.
+paths:
+  /charges/{bookingId}:
+    put:
+      operationId: submitCharge
+      summary: Создать или прочитать платёж по ключу поездки.
+      x-scenarios:
+      - S5
+      security:
+      - merchant: []
+      parameters:
+      - name: bookingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Charge'
+      responses:
+        '200':
+          description: Окончательный результат.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinalChargeResult'
+        '202':
+          description: Провайдер обрабатывает запрос. Повторить с тем же ключом.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PendingChargeResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '504':
+          $ref: '#/components/responses/Error504'
+components:
+  schemas:
+    Error:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - message
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+    Charge:
+      type: object
+      additionalProperties: false
+      required:
+      - payerId
+      - amount
+      - currency
+      properties:
+        payerId:
+          type: string
+          format: uuid
+          description: Ссылка на заранее привязанный у провайдера способ оплаты.
+        amount:
+          type: integer
+          minimum: 0
+          description: Копейки, RUB.
+        currency:
+          type: string
+          enum:
+          - RUB
+    ChargeResult:
+      type: object
+      additionalProperties: false
+      required:
+      - reference
+      - status
+      properties:
+        reference:
+          type: string
+        status:
+          type: string
+          enum:
+          - paid
+          - declined
+          - processing
+    FinalChargeResult:
+      allOf:
+      - $ref: '#/components/schemas/ChargeResult'
+      - properties:
+          status:
+            type: string
+            enum:
+            - paid
+            - declined
+    PendingChargeResult:
+      allOf:
+      - $ref: '#/components/schemas/ChargeResult'
+      - properties:
+          status:
+            type: string
+            enum:
+            - processing
+  securitySchemes:
+    merchant:
+      type: mutualTLS
+  responses:
+    Error400:
+      description: Ошибка полей или времени.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error401:
+      description: Удостоверение отсутствует или недействительно.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error403:
+      description: Роль, владелец или идентификатор устройства не подходят.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error404:
+      description: Объект не найден.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error409:
+      description: Конфликт ключа, состояния или условий операции.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error503:
+      description: Сервис временно недоступен.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error504:
+      description: Истёк срок ожидания.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PaymentRequested",
+  "$comment": "S5. Запись выдаётся при claimPayments. booking_id служит ключом платежа у провайдера.",
+  "type": "object",
+  "required": ["booking_id", "amount", "owner_id"],
+  "additionalProperties": false,
+  "properties": {
+    "booking_id": {"type": "string", "format": "uuid"},
+    "amount": {"type": "integer", "minimum": 0, "description": "Сумма в копейках, RUB"},
+    "owner_id": {"type": "string", "format": "uuid", "description": "Идентификатор клиента со способом оплаты у провайдера"}
+  }
+}

@@ -1,0 +1,43 @@
+openapi: 3.1.0
+info:
+  title: gateway
+  version: 1.0.0
+  description: Публичная точка входа. Проксирует контракты city-service, сохраняет операции, статусы и ключи. Для
+    устройств выделен mTLS-вход.
+paths:
+  /cities/{cityId}/map:
+    $ref: ./city-service.openapi.yaml#/paths/~1cities~1{cityId}~1map
+  /cities/{cityId}/bookings/{bookingId}:
+    $ref: ./city-service.openapi.yaml#/paths/~1cities~1{cityId}~1bookings~1{bookingId}
+  /cities/{cityId}/bookings/{bookingId}/start:
+    $ref: ./city-service.openapi.yaml#/paths/~1cities~1{cityId}~1bookings~1{bookingId}~1start
+  /cities/{cityId}/bookings/{bookingId}/end:
+    $ref: ./city-service.openapi.yaml#/paths/~1cities~1{cityId}~1bookings~1{bookingId}~1end
+  /cities/{cityId}/cars/{carId}/telemetry:
+    $ref: ./city-service.openapi.yaml#/paths/~1cities~1{cityId}~1cars~1{carId}~1telemetry
+  /cities/{cityId}/trips:
+    $ref: ./city-service.openapi.yaml#/paths/~1cities~1{cityId}~1trips
+  /cities/{cityId}/fleet:
+    $ref: ./city-service.openapi.yaml#/paths/~1cities~1{cityId}~1fleet
+  /cities/{cityId}/cars/{carId}/restriction:
+    $ref: ./city-service.openapi.yaml#/paths/~1cities~1{cityId}~1cars~1{carId}~1restriction
+components:
+  schemas:
+    Error:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - message
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+  securitySchemes:
+    user:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    board:
+      type: mutualTLS
