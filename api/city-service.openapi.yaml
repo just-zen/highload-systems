@@ -1,0 +1,849 @@
+openapi: 3.1.0
+info:
+  title: city-service
+  version: 1.0.0
+  description: Город задаётся в пути. Шлюз и сервер проверяют принадлежность машины городу и права вызывающей стороны.
+    Время в UTC. Запрос истории относится к выбранному городу.
+paths:
+  /cities/{cityId}/map:
+    get:
+      operationId: searchCars
+      summary: Свободные машины в прямоугольнике, максимум 50. Если область плотная, клиент приближает карту.
+      x-scenarios:
+      - S1
+      security:
+      - user: []
+      parameters:
+      - name: cityId
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+      - name: west
+        in: query
+        required: true
+        schema:
+          type: number
+          minimum: -180
+          maximum: 180
+      - name: south
+        in: query
+        required: true
+        schema:
+          type: number
+          minimum: -90
+          maximum: 90
+      - name: east
+        in: query
+        required: true
+        schema:
+          type: number
+          minimum: -180
+          maximum: 180
+      - name: north
+        in: query
+        required: true
+        schema:
+          type: number
+          minimum: -90
+          maximum: 90
+      responses:
+        '200':
+          description: Машины в области.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MapPage'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '504':
+          $ref: '#/components/responses/Error504'
+  /cities/{cityId}/bookings/{bookingId}:
+    put:
+      operationId: createBooking
+      summary: Клиент задаёт UUID брони. Повтор с тем же автомобилем возвращает текущее состояние и исходный срок.
+      x-scenarios:
+      - S2
+      security:
+      - user: []
+      parameters:
+      - name: cityId
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+      - name: bookingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Reserve'
+      responses:
+        '200':
+          description: Состояние брони.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '504':
+          $ref: '#/components/responses/Error504'
+    delete:
+      operationId: cancelReservation
+      summary: Отмена собственной брони.
+      x-scenarios:
+      - A1
+      security:
+      - user: []
+      parameters:
+      - name: cityId
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+      - name: bookingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Состояние назначения.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '504':
+          $ref: '#/components/responses/Error504'
+  /cities/{cityId}/bookings/{bookingId}/start:
+    put:
+      operationId: startRental
+      summary: Подтверждение замка определяет результат. Повтор ключа читает ранее созданную команду и состояние
+        назначения.
+      x-scenarios:
+      - S3
+      security:
+      - user: []
+      parameters:
+      - name: cityId
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+      - name: bookingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: UUID команды, одинаковый для повторов одного действия.
+      responses:
+        '200':
+          description: Устройство подтвердило применение или отказ. При завершении поле amount содержит итог.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LockResult'
+        '202':
+          description: Подтверждение ещё не поступило. Следующий вызов с тем же ключом возвращает состояние.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LockResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '504':
+          $ref: '#/components/responses/Error504'
+  /cities/{cityId}/bookings/{bookingId}/end:
+    put:
+      operationId: endRental
+      summary: Подтверждение замка определяет результат. Повтор ключа читает ранее созданную команду и состояние
+        назначения.
+      x-scenarios:
+      - S5
+      security:
+      - user: []
+      parameters:
+      - name: cityId
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+      - name: bookingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: UUID команды, одинаковый для повторов одного действия.
+      responses:
+        '200':
+          description: Устройство подтвердило применение или отказ. При завершении поле amount содержит итог.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LockResult'
+        '202':
+          description: Подтверждение ещё не поступило. Следующий вызов с тем же ключом возвращает состояние.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LockResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '504':
+          $ref: '#/components/responses/Error504'
+  /cities/{cityId}/cars/{carId}/telemetry:
+    put:
+      operationId: acceptTelemetry
+      summary: Принять измерение и квитанцию замка, если устройство её вложило. Сертификат привязан к carId.
+      x-scenarios:
+      - S4
+      security:
+      - board: []
+      parameters:
+      - name: cityId
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+      - name: carId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Sample'
+      responses:
+        '200':
+          description: Транзакция зафиксирована. При наличии reconcile устройство сверяет журнал команды.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ingested'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '504':
+          $ref: '#/components/responses/Error504'
+  /cities/{cityId}/trips:
+    get:
+      operationId: getHistory
+      summary: Поездки текущего клиента по убыванию времени окончания.
+      x-scenarios:
+      - A2
+      security:
+      - user: []
+      parameters:
+      - name: cityId
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Непрозрачная пара (endedAt, bookingId) из предыдущего ответа.
+      responses:
+        '200':
+          description: Страница истории.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Trips'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '504':
+          $ref: '#/components/responses/Error504'
+  /cities/{cityId}/fleet:
+    get:
+      operationId: listFleet
+      summary: Состояние автопарка и текущих аренд. Требуется роль оператора.
+      x-scenarios:
+      - A3
+      security:
+      - user: []
+      parameters:
+      - name: cityId
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Последний carId предыдущей страницы.
+      responses:
+        '200':
+          description: Страница автопарка.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Fleet'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '504':
+          $ref: '#/components/responses/Error504'
+  /cities/{cityId}/cars/{carId}/restriction:
+    put:
+      operationId: setRestriction
+      summary: Оператор задаёт доступность машины для новых бронирований.
+      x-scenarios:
+      - A4
+      security:
+      - user: []
+      parameters:
+      - name: cityId
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+      - name: carId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Block'
+      responses:
+        '200':
+          description: Новое состояние ограничения.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlockState'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '504':
+          $ref: '#/components/responses/Error504'
+components:
+  schemas:
+    Error:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - message
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+    MapCar:
+      type: object
+      additionalProperties: false
+      required:
+      - carId
+      - model
+      - longitude
+      - latitude
+      - ratePerMinute
+      - energyPercent
+      - measuredAt
+      properties:
+        carId:
+          type: string
+          format: uuid
+        model:
+          type: string
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+        ratePerMinute:
+          type: integer
+          minimum: 0
+          description: Копейки, RUB.
+        energyPercent:
+          type: integer
+          minimum: 0
+          maximum: 100
+        measuredAt:
+          type: string
+          format: date-time
+    MapPage:
+      type: object
+      additionalProperties: false
+      required:
+      - cars
+      properties:
+        cars:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/MapCar'
+    Reserve:
+      type: object
+      additionalProperties: false
+      required:
+      - carId
+      properties:
+        carId:
+          type: string
+          format: uuid
+    Booking:
+      type: object
+      additionalProperties: false
+      required:
+      - bookingId
+      - carId
+      - state
+      - expiresAt
+      - ratePerMinute
+      properties:
+        bookingId:
+          type: string
+          format: uuid
+        carId:
+          type: string
+          format: uuid
+        state:
+          type: string
+          enum:
+          - reserved
+          - opening
+          - active
+          - closing
+          - ended
+          - cancelled
+          - expired
+        expiresAt:
+          type: string
+          format: date-time
+        ratePerMinute:
+          type: integer
+          minimum: 0
+          description: Копейки, RUB.
+    LockResult:
+      type: object
+      additionalProperties: false
+      required:
+      - commandId
+      - bookingId
+      - result
+      - state
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        bookingId:
+          type: string
+          format: uuid
+        result:
+          type: string
+          enum:
+          - pending
+          - applied
+          - rejected
+        state:
+          type: string
+          enum:
+          - reserved
+          - opening
+          - active
+          - closing
+          - ended
+          - cancelled
+          - expired
+        resultAt:
+          type: string
+          format: date-time
+        amount:
+          type: integer
+          minimum: 0
+          description: Копейки, RUB.
+    Receipt:
+      type: object
+      additionalProperties: false
+      required:
+      - commandId
+      - result
+      - resultAt
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        result:
+          type: string
+          enum:
+          - applied
+          - rejected
+        resultAt:
+          type: string
+          format: date-time
+    Command:
+      type: object
+      additionalProperties: false
+      required:
+      - commandId
+      - generation
+      - action
+      - validUntil
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        generation:
+          type: integer
+          format: int64
+          minimum: 0
+        action:
+          type: string
+          enum:
+          - open
+          - close
+        validUntil:
+          type: string
+          format: date-time
+    Sample:
+      type: object
+      additionalProperties: false
+      required:
+      - sequence
+      - measuredAt
+      - longitude
+      - latitude
+      - energyPercent
+      - locked
+      - parked
+      properties:
+        sequence:
+          type: integer
+          format: int64
+          minimum: 0
+        measuredAt:
+          type: string
+          format: date-time
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+        energyPercent:
+          type: integer
+          minimum: 0
+          maximum: 100
+        locked:
+          type: boolean
+        parked:
+          type: boolean
+        receipt:
+          $ref: '#/components/schemas/Receipt'
+    Ingested:
+      type: object
+      additionalProperties: false
+      required:
+      - sequence
+      properties:
+        sequence:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Номер принятого пакета. Старый пакет не замещает новое состояние.
+        reconcile:
+          $ref: '#/components/schemas/Command'
+    Trip:
+      type: object
+      additionalProperties: false
+      required:
+      - bookingId
+      - carId
+      - startedAt
+      - endedAt
+      - amount
+      - payment
+      properties:
+        bookingId:
+          type: string
+          format: uuid
+        carId:
+          type: string
+          format: uuid
+        startedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type: string
+          format: date-time
+        amount:
+          type: integer
+          minimum: 0
+          description: Копейки, RUB.
+        payment:
+          type: string
+          enum:
+          - queued
+          - paid
+          - declined
+          - review
+    Trips:
+      type: object
+      additionalProperties: false
+      required:
+      - trips
+      properties:
+        trips:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/Trip'
+        nextCursor:
+          type: string
+    FleetCar:
+      type: object
+      additionalProperties: false
+      required:
+      - carId
+      - blocked
+      properties:
+        carId:
+          type: string
+          format: uuid
+        blocked:
+          type: boolean
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+        measuredAt:
+          type: string
+          format: date-time
+        energyPercent:
+          type: integer
+          minimum: 0
+          maximum: 100
+        locked:
+          type: boolean
+        parked:
+          type: boolean
+        assignmentId:
+          type: string
+          format: uuid
+        state:
+          type: string
+          enum:
+          - reserved
+          - opening
+          - active
+          - closing
+          - ended
+          - cancelled
+          - expired
+    Fleet:
+      type: object
+      additionalProperties: false
+      required:
+      - cars
+      properties:
+        cars:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/FleetCar'
+        nextCursor:
+          type: string
+          format: uuid
+    Block:
+      type: object
+      additionalProperties: false
+      required:
+      - blocked
+      properties:
+        blocked:
+          type: boolean
+    BlockState:
+      type: object
+      additionalProperties: false
+      required:
+      - carId
+      - blocked
+      properties:
+        carId:
+          type: string
+          format: uuid
+        blocked:
+          type: boolean
+  securitySchemes:
+    user:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    board:
+      type: mutualTLS
+  responses:
+    Error400:
+      description: Ошибка полей или времени.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error401:
+      description: Удостоверение отсутствует или недействительно.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error403:
+      description: Роль, владелец или идентификатор устройства не подходят.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error503:
+      description: Сервис временно недоступен.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error504:
+      description: Истёк срок ожидания.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error404:
+      description: Объект не найден.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error409:
+      description: Конфликт ключа, состояния или условий операции.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'

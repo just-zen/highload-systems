@@ -1,0 +1,185 @@
+openapi: 3.1.0
+info:
+  title: board
+  version: 1.0.0
+  description: Проектный API бортового устройства в закрытой сети автопарка. Квитанция относится к фактически подтверждённому
+    замку. Устройство сохраняет результат и поколение до ответа. После истечения validUntil новая команда отклоняется.
+    Для известного ID возвращается сохранённая квитанция. Автомобиль исполняет команду только на стоянке. Устройство
+    отклоняет незнакомую команду с устаревшим поколением.
+paths:
+  /lock/open/{commandId}:
+    put:
+      operationId: confirmOpen
+      summary: Подтвердить состояние замка или сообщить об отказе устройства.
+      x-scenarios:
+      - S3
+      security:
+      - service: []
+      parameters:
+      - name: commandId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Command'
+      responses:
+        '200':
+          description: Сохранённая квитанция о результате.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receipt'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '504':
+          $ref: '#/components/responses/Error504'
+  /lock/close/{commandId}:
+    put:
+      operationId: confirmClose
+      summary: Подтвердить состояние замка или сообщить об отказе устройства.
+      x-scenarios:
+      - S5
+      security:
+      - service: []
+      parameters:
+      - name: commandId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Command'
+      responses:
+        '200':
+          description: Сохранённая квитанция о результате.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receipt'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '504':
+          $ref: '#/components/responses/Error504'
+components:
+  schemas:
+    Error:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - message
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+    Command:
+      type: object
+      additionalProperties: false
+      required:
+      - generation
+      - validUntil
+      properties:
+        generation:
+          type: integer
+          format: int64
+          minimum: 0
+        validUntil:
+          type: string
+          format: date-time
+    Receipt:
+      type: object
+      additionalProperties: false
+      required:
+      - commandId
+      - result
+      - resultAt
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        result:
+          type: string
+          enum:
+          - applied
+          - rejected
+        resultAt:
+          type: string
+          format: date-time
+  securitySchemes:
+    service:
+      type: mutualTLS
+  responses:
+    Error400:
+      description: Ошибка полей или времени.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error401:
+      description: Удостоверение отсутствует или недействительно.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error403:
+      description: Роль, владелец или идентификатор устройства не подходят.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error404:
+      description: Объект не найден.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error409:
+      description: Конфликт ключа, состояния или условий операции.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error503:
+      description: Сервис временно недоступен.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error504:
+      description: Истёк срок ожидания.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'

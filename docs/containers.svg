@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 566" role="img" aria-labelledby="title description">
+  <title id="title">Каршеринг. Схема контейнеров</title>
+  <desc id="description">Приложение и бортовое устройство обращаются к шлюзу по связям 1 и 2. Шлюз вызывает городской сервис по связи 3. Сервис обращается к PostgreSQL по связи 4 и передаёт команды машине по связи 5. Обработчик платежей читает задания из PostgreSQL и сохраняет результаты по связи 6. Провайдера он вызывает по связи 7.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#404d59"/>
+    </marker>
+    <style>
+      text { font-family: Arial, sans-serif; fill: #202a32; text-anchor: middle; font-size: 15px; }
+      .name { font-size: 17px; font-weight: 600; }
+      .note { font-size: 13px; fill: #43515f; }
+      .edge { fill: none; stroke: #404d59; stroke-width: 1.7; marker-end: url(#arrow); stroke-linejoin: round; }
+      .background { stroke-dasharray: 6 4; }
+      .label { font-size: 14px; fill: #273644; }
+      .node { fill: #fff; stroke: #56636b; stroke-width: 1.4; }
+    </style>
+  </defs>
+  <rect width="980" height="566" fill="white"/>
+  <rect x="273" y="12" width="692" height="423" rx="8" fill="#f3f6f7" stroke="#859199" stroke-dasharray="6 4"/>
+  <text x="619" y="42" class="name">Каршеринг · регион города</text>
+
+  <g aria-label="Связи">
+    <path class="edge" d="M218 126 H320"/>
+    <text class="label" x="266" y="116">1 · HTTPS</text>
+    <path class="edge" d="M76 309 V208 H382 V174"/>
+    <text class="label" x="233" y="199">2 · телеметрия, HTTPS</text>
+    <path class="edge" d="M525 126 H646"/>
+    <text class="label" x="585" y="116">3 · HTTP</text>
+    <path class="edge" d="M845 174 V307"/>
+    <text class="label" x="882" y="241">4 · SQL</text>
+    <path class="edge" d="M710 174 V258 H156 V309"/>
+    <text class="label" x="436" y="247">5 · команда замку, HTTPS</text>
+    <path class="edge background" d="M525 360 H646"/>
+    <text class="label" x="585" y="351">6 · SQL</text>
+    <path class="edge background" d="M423 408 V473"/>
+    <text class="label" x="468" y="457">7 · HTTPS</text>
+  </g>
+
+  <g aria-label="Приложение клиента и кабинет оператора">
+    <rect class="node" x="9" y="75" width="209" height="101" rx="5"/>
+    <text class="name" x="113" y="99">Приложение / кабинет</text>
+    <text x="113" y="122">iOS, Android, веб</text>
+    <text x="113" y="144">Карта и поездки</text>
+    <text class="note" x="113" y="164">M1 · время команды</text>
+  </g>
+  <g aria-label="Бортовое устройство">
+    <rect class="node" x="9" y="310" width="209" height="100" rx="5"/>
+    <text class="name" x="113" y="334">board</text>
+    <text x="113" y="356">Встроенное ПО автомобиля</text>
+    <text x="113" y="377">Телеметрия и замки</text>
+    <text class="note" x="113" y="398">M5 · время и квитанции</text>
+  </g>
+  <g aria-label="Шлюз">
+    <rect class="node" x="321" y="75" width="204" height="99" rx="5"/>
+    <text class="name" x="423" y="100">gateway · Envoy</text>
+    <text x="423" y="124">Доступ и выбор города</text>
+    <text class="note" x="423" y="151">M2 · запросы и задержка</text>
+  </g>
+  <g aria-label="Городской сервис">
+    <rect class="node" x="647" y="75" width="281" height="99" rx="5"/>
+    <text class="name" x="787" y="100">city-service · Go</text>
+    <text x="787" y="124">Карта, поездки и телеметрия</text>
+    <text class="note" x="787" y="151">M3 · транзакции и команды</text>
+  </g>
+  <g aria-label="Городская база">
+    <path class="node" d="M647 322 C647 303 928 303 928 322 V393 C928 415 647 415 647 393 Z"/>
+    <path d="M647 322 C647 341 928 341 928 322" fill="none" stroke="#56636b"/>
+    <text class="name" x="787" y="353">postgres · PostgreSQL</text>
+    <text x="787" y="375">Брони, поездки, точки и платежи</text>
+    <text class="note" x="787" y="396">M4 · запись и репликация</text>
+  </g>
+  <g aria-label="Обработчик платежей">
+    <rect class="node" x="321" y="310" width="204" height="98" rx="5"/>
+    <text class="name" x="423" y="335">payment-worker · Go</text>
+    <text x="423" y="360">Отправка платежей</text>
+    <text class="note" x="423" y="386">M6 · очередь и повторы</text>
+  </g>
+  <g aria-label="Платёжный провайдер">
+    <rect class="node" x="295" y="474" width="256" height="84" rx="5"/>
+    <text class="name" x="423" y="498">payment-provider · HTTPS API</text>
+    <text x="423" y="521">Внешняя платёжная система</text>
+    <text class="note" x="423" y="543">M7 · результат платежа у worker</text>
+  </g>
+</svg>
