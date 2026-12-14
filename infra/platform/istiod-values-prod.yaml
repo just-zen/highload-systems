@@ -1,0 +1,18 @@
+pilot:
+  autoscaleEnabled: false
+  replicaCount: 3
+  resources:
+    requests:
+      cpu: 500m
+      memory: 512Mi
+  topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: topology.kubernetes.io/zone
+    nodeTaintsPolicy: Honor
+    whenUnsatisfiable: DoNotSchedule
+    labelSelector:
+      matchLabels:
+        istio: pilot
+meshConfig:
+  defaultConfig:
+    holdApplicationUntilProxyStarts: true

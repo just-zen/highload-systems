@@ -1,0 +1,10 @@
+pilot:
+  autoscaleEnabled: false
+  replicaCount: 1
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+meshConfig:
+  defaultConfig:
+    holdApplicationUntilProxyStarts: true

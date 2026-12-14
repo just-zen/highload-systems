@@ -1,0 +1,22 @@
+replicaCount: 1
+autoscaling:
+  enabled: false
+labels:
+  istio: ingressgateway
+service:
+  type: LoadBalancer
+  annotations:
+    service.beta.kubernetes.io/aws-load-balancer-type: nlb
+    service.beta.kubernetes.io/aws-load-balancer-cross-zone-load-balancing-enabled: 'true'
+  ports:
+  - name: https
+    port: 443
+    targetPort: 443
+    protocol: TCP
+resources:
+  limits:
+    cpu: "2"
+    memory: 1Gi
+  requests:
+    cpu: 250m
+    memory: 256Mi

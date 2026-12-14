@@ -1,0 +1,8 @@
+image: registry.example.com/carsharing/city-service:0.1.0
+replicas: 1
+resources:
+  requests: {cpu: 100m, memory: 128Mi}
+  limits: {cpu: 500m, memory: 256Mi}
+autoscale: false
+disruptionBudget: false
+spread: false
