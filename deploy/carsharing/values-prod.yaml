@@ -1,0 +1,19 @@
+city-service:
+  replicas: 27
+  resources:
+    requests: {cpu: "1", memory: 512Mi}
+    limits: {cpu: "2", memory: 1Gi}
+  autoscale: true
+  minReplicas: 27
+  maxReplicas: 36
+  targetCPU: 65
+  disruptionBudget: true
+  spread: true
+payment-worker:
+  replicas: 3
+  resources:
+    requests: {cpu: 250m, memory: 256Mi}
+    limits: {cpu: "1", memory: 512Mi}
+  autoscale: false
+  disruptionBudget: true
+  spread: true

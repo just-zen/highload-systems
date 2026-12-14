@@ -1,0 +1,10 @@
+apiVersion: v2
+name: carsharing
+version: 0.1.0
+dependencies:
+  - name: city-service
+    version: 0.1.0
+    repository: file://charts/city-service
+  - name: payment-worker
+    version: 0.1.0
+    repository: file://charts/payment-worker

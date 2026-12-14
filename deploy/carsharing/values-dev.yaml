@@ -1,0 +1,19 @@
+city-service:
+  replicas: 1
+  resources:
+    requests: {cpu: 150m, memory: 192Mi}
+    limits: {cpu: 500m, memory: 384Mi}
+  autoscale: false
+  minReplicas: 1
+  maxReplicas: 1
+  targetCPU: 65
+  disruptionBudget: false
+  spread: false
+payment-worker:
+  replicas: 1
+  resources:
+    requests: {cpu: 100m, memory: 128Mi}
+    limits: {cpu: 500m, memory: 256Mi}
+  autoscale: false
+  disruptionBudget: false
+  spread: false
