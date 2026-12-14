@@ -21,6 +21,7 @@ data "aws_availability_zones" "available" { state = "available" }
 
 locals {
   prod         = var.settings.environment == "prod"
+  enforce_rpo  = local.prod && var.site == "primary"
   name         = "car-${var.settings.environment}-${var.site}"
   azs          = slice(data.aws_availability_zones.available.names, 0, 3)
   zones        = { for i, z in local.azs : z => i }
@@ -193,7 +194,7 @@ resource "aws_kms_key" "database" {
 }
 
 resource "aws_rds_cluster_parameter_group" "rpo" {
-  count  = local.prod ? 1 : 0
+  count  = local.enforce_rpo ? 1 : 0
   name   = "${local.name}-rpo"
   family = "aurora-postgresql16"
   parameter {
@@ -214,7 +215,7 @@ resource "aws_rds_cluster" "city" {
   storage_encrypted               = true
   source_region                   = var.site == "standby" ? var.settings.primary_region : null
   kms_key_id                      = aws_kms_key.database.arn
-  db_cluster_parameter_group_name = local.prod ? aws_rds_cluster_parameter_group.rpo[0].name : null
+  db_cluster_parameter_group_name = local.enforce_rpo ? aws_rds_cluster_parameter_group.rpo[0].name : null
   db_subnet_group_name            = aws_db_subnet_group.city.name
   vpc_security_group_ids          = [aws_security_group.db.id]
   backup_retention_period         = local.prod ? 7 : 1
@@ -232,3 +233,9 @@ resource "aws_rds_cluster_instance" "postgres" {
 }
 
 output "endpoints" { value = { for k, v in aws_rds_cluster.city : k => v.endpoint } }
+
+# Только базы резервного региона ждут, пока появятся основные экземпляры.
+output "ready_global_ids" {
+  value      = var.global_ids
+  depends_on = [aws_rds_cluster_instance.postgres]
+}

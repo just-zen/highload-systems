@@ -16,25 +16,31 @@ Deployment_Node(main, "eu-central-1", "Основной регион AWS") {
       Container(pilot, "istiod × 1", "Istio", "Конфигурация прокси")
     }
     Container(mon, "Мониторинг кластера", "Prometheus Operator, 2 Prometheus", "Реплики в разных зонах, по 50 ГиБ EBS")
+    Container(metrics, "metrics-server", "Kubernetes Metrics API", "Загрузка CPU для HPA")
   }
   Deployment_Node(db, "Закрытые подсети, 3 зоны", "Aurora PostgreSQL, managed") {
-    ContainerDb(pg, "База города × 10", "Aurora Global Database", "Писатель и два читателя на город, общий том между зонами")
+    ContainerDb(pg, "База города × 10", "Aurora Global Database", "Один узел записи, два узла чтения. Очередь платежей в таблице payment")
   }
 }
 Deployment_Node(dr, "eu-west-1", "Резервный регион AWS") {
+  Deployment_Node(lbdr, "Публичные подсети, 3 зоны", "AWS") {
+    Container(nlbdr, "Резервный вход", "Managed NLB", "TCP 443")
+  }
   Deployment_Node(kdr, "car-prod-standby", "Managed EKS, 3 зоны × 5 EC2") {
-    Container(copy, "Готовый резерв приложений", "NLB, gateway × 9, city-service × 27–36, worker × 3", "Те же Istio и Prometheus. Вход переключается при аварии.")
+    Container(copy, "Резерв приложений", "gateway × 9, city-service × 27–36, payment-worker × 3", "Те же настройки Istio, Prometheus и metrics-server")
   }
   ContainerDb(rep, "База города × 10", "Managed Aurora, по 2 экземпляра", "До переключения доступна для чтения")
 }
 Rel(client,nlb,"API","HTTPS")
 Rel(board,nlb,"Телеметрия","mTLS")
 Rel(nlb,gw,"Передаёт соединение","TCP")
-Rel(gw,api,"Передаёт запрос","HTTP в mesh")
+Rel(gw,api,"Передаёт запрос","HTTP")
 Rel(api,board,"Команды замкам","HTTPS")
 Rel(api,pg,"Читает и меняет состояние","SQL/TLS")
 Rel(worker,pg,"Забирает задания, сохраняет результат","SQL/TLS")
 Rel(worker,bank,"Отправляет платёж","HTTPS")
 Rel(pg,rep,"Копирует изменения","асинхронно")
+Rel(nlbdr,copy,"После переключения","TCP")
 Rel(copy,rep,"После смены региона записи","SQL/TLS")
+Lay_D(pg, bank)
 @enduml

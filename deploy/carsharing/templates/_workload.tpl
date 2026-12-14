@@ -30,6 +30,7 @@ spec:
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: topology.kubernetes.io/zone
+          nodeTaintsPolicy: Honor
           whenUnsatisfiable: DoNotSchedule
           labelSelector:
             matchLabels: {app: {{ $name }}}

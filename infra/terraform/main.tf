@@ -60,9 +60,8 @@ module "standby" {
   source     = "./modules/region"
   settings   = local.settings
   site       = "standby"
-  global_ids = { for k, v in aws_rds_global_cluster.city : k => v.id }
+  global_ids = module.primary.ready_global_ids
   password   = null
-  depends_on = [module.primary]
 }
 
 output "primary_endpoints" { value = module.primary.endpoints }

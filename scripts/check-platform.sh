@@ -14,6 +14,7 @@ for dir in infra/terraform infra/platform; do
   terraform -chdir="$dir" validate
 done
 for env in dev prod; do
+  terraform -chdir=infra/terraform test -var-file="envs/$env.tfvars"
   values="$chart/values-$env.yaml"
   helm lint "$chart" -f "$values"
   helm template fleet "$chart" -n fleet --kube-version "$k8s" -f "$values" > "$tmp/apps.yaml"
