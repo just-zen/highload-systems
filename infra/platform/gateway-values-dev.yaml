@@ -20,3 +20,6 @@ resources:
   requests:
     cpu: 250m
     memory: 256Mi
+podAnnotations:
+  prometheus.io/scrape: "false"
+  sidecar.istio.io/statsHistogramBuckets: '{"istio":[0.5,1,5,10,25,50,100,150,250,400,500,800,1000,2500,5000,10000,30000,60000,300000,600000,1800000,3600000]}'

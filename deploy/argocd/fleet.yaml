@@ -1,0 +1,52 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: fleet
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: [missingkey=error]
+  generators:
+    - list:
+        elements:
+          - {cluster: car-dev-primary, env: dev}
+          - {cluster: car-prod-primary, env: prod}
+          - {cluster: car-prod-standby, env: prod}
+  template:
+    metadata:
+      name: 'fleet-{{ .cluster }}'
+    spec:
+      project: carsharing
+      destination:
+        server: 'https://{{ .cluster }}.example:6443'
+        namespace: fleet
+      sources:
+        - repoURL: https://github.com/just-zen/highload-systems.git
+          targetRevision: hw4
+          path: deploy/carsharing
+          helm:
+            releaseName: fleet
+            valueFiles: ['values-{{ .env }}.yaml']
+        - repoURL: https://github.com/just-zen/highload-systems.git
+          targetRevision: hw4
+          path: monitoring
+          directory:
+            recurse: true
+            include: '{scrape/*.yaml,rules/*.yaml}'
+  templatePatch: |
+    spec:
+    {{ if eq .env "dev" }}
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+    {{ else }}
+      ignoreDifferences:
+        - group: apps
+          kind: Deployment
+          name: city-service
+          namespace: fleet
+          jsonPointers: [/spec/replicas]
+      syncPolicy:
+        syncOptions: [RespectIgnoreDifferences=true]
+    {{ end }}

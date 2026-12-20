@@ -1,0 +1,36 @@
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: fleet-strict
+spec:
+  mtls: {mode: STRICT}
+---
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: fleet-metrics
+spec:
+  selector:
+    matchLabels: {metrics: fleet}
+  mtls: {mode: STRICT}
+  portLevelMtls:
+    "9090": {mode: DISABLE}
+---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: city-service
+spec:
+  host: city-service.{{ .Release.Namespace }}.svc.cluster.local
+  trafficPolicy:
+    tls: {mode: ISTIO_MUTUAL}
+    loadBalancer:
+      simple: LEAST_REQUEST
+    connectionPool:
+      tcp: {maxConnections: 1024}
+      http: {http1MaxPendingRequests: 256}
+    outlierDetection:
+      consecutive5xxErrors: 5
+      interval: 10s
+      baseEjectionTime: 30s
+      maxEjectionPercent: 20

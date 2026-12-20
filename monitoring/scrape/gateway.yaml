@@ -1,0 +1,22 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: fleet-gateway
+  namespace: monitoring
+  labels: {release: monitoring}
+spec:
+  namespaceSelector:
+    matchNames: [istio-ingress]
+  selector:
+    matchLabels: {istio: ingressgateway}
+  podMetricsEndpoints:
+    - port: http-envoy-prom
+      path: /stats/prometheus
+      interval: 15s
+      relabelings:
+        - targetLabel: job
+          replacement: fleet-gateway
+      metricRelabelings:
+        - action: keep
+          sourceLabels: [__name__]
+          regex: 'istio_.*'

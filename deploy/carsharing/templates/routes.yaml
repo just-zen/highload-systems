@@ -20,15 +20,16 @@ spec:
   hosts: [{{ .Values.hosts.api | quote }}, {{ .Values.hosts.board | quote }}]
   gateways: [carsharing]
   http:
-    - match:
-        - authority: {exact: {{ .Values.hosts.board | quote }}}
-          uri: {regex: "/cities/[^/]+/cars/[^/]+/telemetry"}
+    {{- range .Values.routes }}
+    - name: {{ .name }}
+      match:
+        - authority: {exact: {{ index $.Values.hosts (.host | default "api") | quote }}}
+          method: {exact: {{ .method }}}
+          uri: {regex: {{ .path | quote }}}
+      timeout: {{ .timeout }}
+      retries: {attempts: 0}
       route:
-        - destination: {host: city-service, port: {number: 8080}}
-    - match:
-        - uri: {regex: "/cities/[^/]+/cars/[^/]+/telemetry"}
-      directResponse: {status: 403}
-    - match:
-        - authority: {exact: {{ .Values.hosts.api | quote }}}
-      route:
-        - destination: {host: city-service, port: {number: 8080}}
+        - destination:
+            host: city-service.{{ $.Release.Namespace }}.svc.cluster.local
+            port: {number: 8080}
+    {{- end }}

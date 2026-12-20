@@ -1,0 +1,21 @@
+apiVersion: telemetry.istio.io/v1
+kind: Telemetry
+metadata:
+  name: fleet-scenarios
+  namespace: istio-ingress
+spec:
+  selector:
+    matchLabels: {istio: ingressgateway}
+  metrics:
+    - providers: [{name: prometheus}]
+      overrides:
+        - match: {metric: REQUEST_COUNT, mode: CLIENT}
+          tagOverrides:
+            scenario:
+              value: >-
+                request.method == 'GET' && request.url_path.matches('^/cities/[^/]+/map$') ? 'S1' : 'other'
+        - match: {metric: REQUEST_DURATION, mode: CLIENT}
+          tagOverrides:
+            scenario:
+              value: >-
+                request.method == 'GET' && request.url_path.matches('^/cities/[^/]+/map$') ? 'S1' : 'other'
