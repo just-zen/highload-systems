@@ -13,24 +13,43 @@ for dir in infra/terraform infra/platform; do
   terraform -chdir="$dir" init -backend=false
   terraform -chdir="$dir" validate
 done
+
+for name in base istiod gateway; do
+  helm pull "$name" --repo "$istio" --version 1.31.2 --untar --untardir "$tmp"
+done
+helm pull kube-prometheus-stack --repo "$prom" --version 79.1.1 --untar --untardir "$tmp"
+helm pull metrics-server --repo https://kubernetes-sigs.github.io/metrics-server/ \
+  --version 3.12.2 --untar --untardir "$tmp"
+
+mkdir "$tmp/cache" "$tmp/schemas"
+python3 scripts/prepare-checks.py "$tmp" "$k8s"
+validate_manifests() {
+  kubeconform -strict -summary -kubernetes-version "$k8s" -cache "$tmp/cache" \
+    -schema-location "$tmp/schemas/{{.ResourceKind}}.json" -schema-location default \
+    -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' "$@"
+}
+validate_manifests deploy/argocd monitoring
+promtool check rules --lint-fatal "$tmp/rules.yaml"
+
+check_release() {
+  local release=$1 path=$2 ns=$3
+  shift 3
+  helm lint "$path" --kube-version "$k8s" -n "$ns" "$@"
+  helm template "$release" "$path" --kube-version "$k8s" -n "$ns" --include-crds "$@" > "$out/$release.yaml"
+}
+
 for env in dev prod; do
   terraform -chdir=infra/terraform test -var-file="envs/$env.tfvars"
-  values="$chart/values-$env.yaml"
-  helm lint "$chart" -f "$values"
-  helm template fleet "$chart" -n fleet --kube-version "$k8s" -f "$values" > "$tmp/apps.yaml"
-  kubeconform -strict -summary -kubernetes-version "$k8s" -schema-location default \
-    -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' "$tmp/apps.yaml"
-  for release in base istiod gateway; do
-    ns=istio-system
-    flags=()
-    if [[ $release != base ]]; then flags=(-f "infra/platform/$release-values-$env.yaml"); fi
-    if [[ $release == gateway ]]; then ns=istio-ingress; fi
-    helm template "$release" "$release" --repo "$istio" --version 1.31.2 -n "$ns" \
-      --kube-version "$k8s" "${flags[@]}" > "$tmp/$release"
-  done
-  helm template monitoring kube-prometheus-stack --repo "$prom" --version 79.1.1 -n monitoring \
-    --include-crds --kube-version "$k8s" -f "infra/platform/monitoring-values-$env.yaml" > "$tmp/monitoring"
-  python3 - "$tmp" "$env" <<'PY'
+  out="$tmp/$env"
+  mkdir "$out"
+  check_release fleet "$chart" fleet -f "$chart/values-$env.yaml"
+  check_release base "$tmp/base" istio-system
+  check_release istiod "$tmp/istiod" istio-system -f "infra/platform/istiod-values-$env.yaml"
+  check_release gateway "$tmp/gateway" istio-ingress -f "infra/platform/gateway-values-$env.yaml"
+  check_release monitoring "$tmp/kube-prometheus-stack" monitoring -f "infra/platform/monitoring-values-$env.yaml"
+  check_release metrics-server "$tmp/metrics-server" kube-system -f infra/platform/metrics-values.yaml
+  validate_manifests "$out"
+  python3 - "$out" "$env" <<'PY'
 import sys
 from pathlib import Path
 import yaml
@@ -43,27 +62,34 @@ def objects(name):
         return [obj for obj in yaml.load_all(stream, Loader=yaml.BaseLoader) if obj]
 
 
-apps = objects("apps.yaml")
+apps = objects("fleet.yaml")
 kinds = [obj["kind"] for obj in apps]
 assert kinds.count("Deployment") == 2
 assert kinds.count("HorizontalPodAutoscaler") == (1 if prod else 0)
 assert kinds.count("PodDisruptionBudget") == (2 if prod else 0)
 
-monitor = objects("monitoring")
+monitor = objects("monitoring.yaml")
 names = {obj["metadata"]["name"] for obj in monitor if obj["kind"] == "CustomResourceDefinition"}
 for kind in ("prometheuses", "servicemonitors", "podmonitors", "prometheusrules"):
     assert kind + ".monitoring.coreos.com" in names, kind
 assert any(obj["kind"] == "Deployment" and "operator" in obj["metadata"]["name"] for obj in monitor)
 prometheus = next(obj["spec"] for obj in monitor if obj["kind"] == "Prometheus")
+assert prometheus["retention"] == ("35d" if prod else "1d")
+for selector in ("podMonitorSelector", "ruleSelector"):
+    assert prometheus[selector]["matchLabels"] == {"release": "monitoring"}
+assert prometheus["alerting"]["alertmanagers"][0]["name"] == "alertmanager"
 volume = prometheus["storage"]["volumeClaimTemplate"]["spec"]
 assert int(prometheus["replicas"]) == (2 if prod else 1)
 assert volume["resources"]["requests"]["storage"] == ("50Gi" if prod else "10Gi")
 
 for release, replicas in (("gateway", 9), ("istiod", 3)):
-    deploy = next(obj for obj in objects(release) if obj["kind"] == "Deployment")
+    deploy = next(obj for obj in objects(release + ".yaml") if obj["kind"] == "Deployment")
     assert int(deploy["spec"]["replicas"]) == (replicas if prod else 1), release
-print(env, "OK")
+groups = [group for obj in monitor if obj["kind"] == "PrometheusRule" for group in obj["spec"]["groups"]]
+with (folder / "platform-rules.yaml").open("w") as stream:
+    yaml.safe_dump({"groups": groups}, stream)
 PY
+  # В чарте четыре правила с одним именем разделены по кодам 2xx, 3xx, 4xx и 5xx.
+  promtool check rules --lint=none "$out/platform-rules.yaml"
+  echo "$env OK"
 done
-helm template metrics-server metrics-server --repo https://kubernetes-sigs.github.io/metrics-server/ \
-  --version 3.12.2 -n kube-system -f infra/platform/metrics-values.yaml --kube-version "$k8s" > "$tmp/metrics"

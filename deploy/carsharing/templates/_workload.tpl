@@ -18,8 +18,10 @@ spec:
     metadata:
       labels:
         app: {{ $name }}
+        metrics: fleet
         sidecar.istio.io/inject: "true"
       annotations:
+        prometheus.istio.io/merge-metrics: "false"
         sidecar.istio.io/nativeSidecar: "true"
         sidecar.istio.io/proxyCPU: 100m
         sidecar.istio.io/proxyMemory: 128Mi
@@ -41,6 +43,7 @@ spec:
           ports:
             - {name: http, containerPort: 8080}
             - {name: admin, containerPort: 8081}
+            - {name: metrics, containerPort: 9090}
           {{- if eq $name "payment-worker" }}
           env:
             - name: MAX_INFLIGHT_PAYMENTS

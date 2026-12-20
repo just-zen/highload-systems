@@ -4,3 +4,13 @@ hosts:
 identity:
   issuer: https://identity.carsharing.example
   jwksUri: https://identity.carsharing.example/.well-known/jwks.json
+routes:
+  - {name: search-cars, method: GET, path: '/cities/[^/]+/map', timeout: 650ms}
+  - {name: create-booking, method: PUT, path: '/cities/[^/]+/bookings/[^/]+', timeout: 950ms}
+  - {name: start-rental, method: PUT, path: '/cities/[^/]+/bookings/[^/]+/start', timeout: 6800ms}
+  - {name: telemetry, host: board, method: PUT, path: '/cities/[^/]+/cars/[^/]+/telemetry', timeout: 1600ms}
+  - {name: end-rental, method: PUT, path: '/cities/[^/]+/bookings/[^/]+/end', timeout: 6800ms}
+  - {name: cancel-booking, method: DELETE, path: '/cities/[^/]+/bookings/[^/]+', timeout: 800ms}
+  - {name: history, method: GET, path: '/cities/[^/]+/trips', timeout: 800ms}
+  - {name: fleet, method: GET, path: '/cities/[^/]+/fleet', timeout: 800ms}
+  - {name: set-restriction, method: PUT, path: '/cities/[^/]+/cars/[^/]+/restriction', timeout: 800ms}

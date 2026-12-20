@@ -1,0 +1,71 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: fleet-map
+  namespace: monitoring
+  labels: {release: monitoring}
+spec:
+  groups:
+    - name: map.slo
+      interval: 1m
+      rules:
+        - record: map:month
+          expr: count_values("month", month(vector(time() - 60)))
+        - record: map:events:increase1m
+          labels: {event: total}
+          expr: |
+            sum(increase(istio_requests_total{job="fleet-gateway",reporter="source",scenario="S1",response_code=~"200|5..|0|408"}[1m]))
+            * on() group_left(month) map:month
+        - record: map:events:increase1m
+          labels: {event: ok}
+          expr: |
+            (sum(increase(istio_requests_total{job="fleet-gateway",reporter="source",scenario="S1",response_code="200"}[1m])) or vector(0))
+            * on() group_left(month) map:month
+        - record: map:events:increase1m
+          labels: {event: fast}
+          expr: |
+            (sum(increase(istio_request_duration_milliseconds_bucket{job="fleet-gateway",reporter="source",scenario="S1",response_code="200",le=~"800|800[.]0"}[1m])) or vector(0))
+            * on() group_left(month) map:month
+        - record: map:events:month
+          expr: sum_over_time(map:events:increase1m[31d]) and on(month) map:month
+        - record: map:availability:month
+          expr: |
+            sum(map:events:month{event="ok"})
+            / (sum(map:events:month{event="total"}) > 0)
+        - record: map:latency:month
+          expr: |
+            sum(map:events:month{event="fast"})
+            / (sum(map:events:month{event="total"}) > 0)
+    - name: map.burn
+      interval: 30s
+      rules:
+        - record: map:requests:rate5m
+          expr: sum(rate(istio_requests_total{job="fleet-gateway",reporter="source",scenario="S1",response_code=~"200|5..|0|408"}[5m])) > 0
+        - record: map:requests:rate1h
+          expr: sum(rate(istio_requests_total{job="fleet-gateway",reporter="source",scenario="S1",response_code=~"200|5..|0|408"}[1h])) > 0
+        - record: map:availability_burn:5m
+          expr: |
+            (1 - (sum(rate(istio_requests_total{job="fleet-gateway",reporter="source",scenario="S1",response_code="200"}[5m])) or vector(0))
+            / map:requests:rate5m) / 0.0005
+        - record: map:availability_burn:1h
+          expr: |
+            (1 - (sum(rate(istio_requests_total{job="fleet-gateway",reporter="source",scenario="S1",response_code="200"}[1h])) or vector(0))
+            / map:requests:rate1h) / 0.0005
+        - record: map:latency_burn:5m
+          expr: |
+            (1 - (sum(rate(istio_request_duration_milliseconds_bucket{job="fleet-gateway",reporter="source",scenario="S1",response_code="200",le=~"800|800[.]0"}[5m])) or vector(0))
+            / map:requests:rate5m) / 0.01
+        - record: map:latency_burn:1h
+          expr: |
+            (1 - (sum(rate(istio_request_duration_milliseconds_bucket{job="fleet-gateway",reporter="source",scenario="S1",response_code="200",le=~"800|800[.]0"}[1h])) or vector(0))
+            / map:requests:rate1h) / 0.01
+        - alert: MapAvailabilityBurn
+          expr: map:availability_burn:1h > 14.4 and map:availability_burn:5m > 14.4
+          labels: {severity: page, scenario: S1}
+          annotations:
+            summary: 'Поиск машин на карте (S1). Доля ошибок превышает 0,72% и за час, и за последние 5 минут.'
+        - alert: MapLatencyBurn
+          expr: map:latency_burn:1h > 14.4 and map:latency_burn:5m > 14.4
+          labels: {severity: page, scenario: S1}
+          annotations:
+            summary: 'Поиск машин на карте (S1). И за час, и за последние 5 минут доля запросов без результата за 800 мс превышает 14,4%.'
