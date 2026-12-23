@@ -1,0 +1,2 @@
+payment-worker:
+  replicas: 0

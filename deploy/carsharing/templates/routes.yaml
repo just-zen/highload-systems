@@ -1,0 +1,34 @@
+apiVersion: networking.istio.io/v1
+kind: Gateway
+metadata:
+  name: carsharing
+spec:
+  selector: {istio: ingressgateway}
+  servers:
+    - port: {number: 443, name: https-app, protocol: HTTPS}
+      hosts: [{{ .Values.hosts.api | quote }}]
+      tls: {mode: SIMPLE, credentialName: public-tls}
+    - port: {number: 443, name: https-board, protocol: HTTPS}
+      hosts: [{{ .Values.hosts.board | quote }}]
+      tls: {mode: MUTUAL, credentialName: board-tls}
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: carsharing
+spec:
+  hosts: [{{ .Values.hosts.api | quote }}, {{ .Values.hosts.board | quote }}]
+  gateways: [carsharing]
+  http:
+    - match:
+        - authority: {exact: {{ .Values.hosts.board | quote }}}
+          uri: {regex: "/cities/[^/]+/cars/[^/]+/telemetry"}
+      route:
+        - destination: {host: city-service, port: {number: 8080}}
+    - match:
+        - uri: {regex: "/cities/[^/]+/cars/[^/]+/telemetry"}
+      directResponse: {status: 403}
+    - match:
+        - authority: {exact: {{ .Values.hosts.api | quote }}}
+      route:
+        - destination: {host: city-service, port: {number: 8080}}

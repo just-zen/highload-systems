@@ -1,0 +1,6 @@
+hosts:
+  api: api.carsharing.example
+  board: board.carsharing.example
+identity:
+  issuer: https://identity.carsharing.example
+  jwksUri: https://identity.carsharing.example/.well-known/jwks.json

@@ -1,0 +1,9 @@
+dependencies:
+- name: city-service
+  repository: file://charts/city-service
+  version: 0.1.0
+- name: payment-worker
+  repository: file://charts/payment-worker
+  version: 0.1.0
+digest: sha256:c3af88a4b917ac415fb9a09f5b02130dc892d4ff944b82cafce74f0597608b3e
+generated: "2026-12-14T18:57:56.134145787+03:00"
