@@ -7,40 +7,52 @@ spec:
   goTemplate: true
   goTemplateOptions: [missingkey=error]
   generators:
-    - list:
-        elements:
-          - {cluster: car-dev-primary, env: dev}
-          - {cluster: car-prod-primary, env: prod}
-          - {cluster: car-prod-standby, env: prod}
+    - matrix:
+        generators:
+          - list:
+              elements:
+                - {cluster: car-dev-primary, env: dev}
+                - {cluster: car-prod-primary, env: prod}
+                - {cluster: car-prod-standby, env: prod}
+          - list:
+              elements:
+                - {ns: fleet, path: deploy/carsharing}
+                - {ns: istio-ingress, path: deploy/carsharing}
+                - {ns: monitoring, path: monitoring}
   template:
     metadata:
-      name: 'fleet-{{ .cluster }}'
+      name: '{{ .ns }}-{{ .cluster }}'
     spec:
-      project: carsharing
+      project: 'carsharing-{{ .ns }}'
       destination:
         server: 'https://{{ .cluster }}.example:6443'
-        namespace: fleet
-      sources:
-        - repoURL: https://github.com/just-zen/highload-systems.git
-          targetRevision: hw4
-          path: deploy/carsharing
-          helm:
-            releaseName: fleet
-            valueFiles: ['values-{{ .env }}.yaml']
-        - repoURL: https://github.com/just-zen/highload-systems.git
-          targetRevision: hw4
-          path: monitoring
-          directory:
-            recurse: true
-            include: '{scrape/*.yaml,rules/*.yaml}'
+        namespace: '{{ .ns }}'
+      source:
+        repoURL: https://github.com/just-zen/highload-systems.git
+        targetRevision: '{{ if eq .env "dev" }}main{{ else }}1215cba141e515d3000faf862353703405486359{{ end }}'
+        path: '{{ .path }}'
   templatePatch: |
     spec:
+      source:
+    {{ if eq .ns "monitoring" }}
+        directory:
+          recurse: true
+          include: '{scrape/*.yaml,rules/*.yaml}'
+    {{ else }}
+        helm:
+          releaseName: '{{ if eq .ns "fleet" }}fleet{{ else }}fleet-ingress{{ end }}'
+          valueFiles:
+            - values-{{ .env }}.yaml
+    {{ if and (eq .ns "fleet") (eq .cluster "car-prod-standby") }}
+            - values-standby.yaml
+    {{ end }}
+    {{ end }}
     {{ if eq .env "dev" }}
       syncPolicy:
         automated:
           prune: true
           selfHeal: true
-    {{ else }}
+    {{ else if eq .ns "fleet" }}
       ignoreDifferences:
         - group: apps
           kind: Deployment
