@@ -67,3 +67,7 @@ module "standby" {
 output "primary_endpoints" { value = module.primary.endpoints }
 
 output "standby_endpoints" { value = module.standby[*].endpoints }
+
+output "primary_instance_hosts" { value = module.primary.instance_hosts }
+
+output "standby_instance_hosts" { value = one(module.standby[*].instance_hosts) }
