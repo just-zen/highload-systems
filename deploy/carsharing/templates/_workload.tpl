@@ -1,4 +1,5 @@
 {{- define "carsharing.workload" -}}
+{{- if ne .Release.Namespace "istio-ingress" }}
 {{- $name := .Chart.Name }}
 apiVersion: apps/v1
 kind: Deployment
@@ -96,5 +97,6 @@ spec:
   maxUnavailable: 1
   selector:
     matchLabels: {app: {{ $name }}}
+{{- end }}
 {{- end }}
 {{- end }}

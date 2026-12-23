@@ -15,7 +15,14 @@ for dir in infra/terraform infra/platform; do
 done
 
 for name in base istiod gateway; do
-  helm pull "$name" --repo "$istio" --version 1.31.2 --untar --untardir "$tmp"
+  if [[ -n ${ISTIO_CHARTS_DIR:-} ]]; then
+    path=$name
+    if [[ $name == istiod ]]; then path=istio-control/istio-discovery; fi
+    cp -R "$ISTIO_CHARTS_DIR/$path" "$tmp/$name"
+    grep -qx 'version: 1.31.2' "$tmp/$name/Chart.yaml"
+  else
+    helm pull "$name" --repo "$istio" --version 1.31.2 --untar --untardir "$tmp"
+  fi
 done
 helm pull kube-prometheus-stack --repo "$prom" --version 79.1.1 --untar --untardir "$tmp"
 helm pull metrics-server --repo https://kubernetes-sigs.github.io/metrics-server/ \
@@ -30,6 +37,8 @@ validate_manifests() {
 }
 validate_manifests deploy/argocd monitoring
 promtool check rules --lint-fatal "$tmp/rules.yaml"
+cp scripts/tests/map.test.yaml "$tmp/"
+promtool test rules "$tmp/map.test.yaml"
 
 check_release() {
   local release=$1 path=$2 ns=$3
@@ -43,6 +52,10 @@ for env in dev prod; do
   out="$tmp/$env"
   mkdir "$out"
   check_release fleet "$chart" fleet -f "$chart/values-$env.yaml"
+  check_release fleet-ingress "$chart" istio-ingress -f "$chart/values-$env.yaml"
+  if [[ $env == prod ]]; then
+    check_release fleet-standby "$chart" fleet -f "$chart/values-prod.yaml" -f "$chart/values-standby.yaml"
+  fi
   check_release base "$tmp/base" istio-system
   check_release istiod "$tmp/istiod" istio-system -f "infra/platform/istiod-values-$env.yaml"
   check_release gateway "$tmp/gateway" istio-ingress -f "infra/platform/gateway-values-$env.yaml"

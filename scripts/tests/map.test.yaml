@@ -1,0 +1,72 @@
+rule_files: [rules.yaml]
+evaluation_interval: 30s
+tests:
+  - name: UTC month boundary
+    start_timestamp: "2026-01-31T23:59:00Z"
+    interval: 10s
+    input_series:
+      - series: &ok 'istio_requests_total{job="fleet-gateway",reporter="source",scenario="S1",response_code="200"}'
+        values: '0+90x6 640+100x5'
+      - series: &bad 'istio_requests_total{job="fleet-gateway",reporter="source",scenario="S1",response_code="503"}'
+        values: '0+10x6 60+0x5'
+      - series: &fast 'istio_request_duration_milliseconds_bucket{job="fleet-gateway",reporter="source",scenario="S1",response_code="200",le="800.0"}'
+        values: '0+80x6 560+80x5'
+    promql_expr_test:
+      - expr: map:availability:month
+        eval_time: 1m
+        exp_samples: [{labels: 'map:availability:month{}', value: 0.9}]
+      - expr: map:availability:month
+        eval_time: 2m
+        exp_samples: [{labels: 'map:availability:month{}', value: 1}]
+      - expr: map:latency:month
+        eval_time: 2m
+        exp_samples: [{labels: 'map:latency:month{}', value: 0.8}]
+      - expr: map:events:month{event="total"}
+        eval_time: 2m
+        exp_samples: [{labels: 'map:events:month{event="total",month="2"}', value: 600}]
+
+  - name: Exactly 9 errors and 180 misses per 1250 requests
+    interval: 10s
+    input_series:
+      - {series: *ok, values: '0+1241x360'}
+      - {series: *bad, values: '0+9x360'}
+      - {series: *fast, values: '0+1070x360'}
+    alert_rule_test: &quiet
+      - {eval_time: 1h, alertname: MapAvailabilityBurn, exp_alerts: []}
+      - {eval_time: 1h, alertname: MapLatencyBurn, exp_alerts: []}
+
+  - name: Both windows above threshold
+    interval: 10s
+    input_series:
+      - {series: *ok, values: '0+1240x360'}
+      - {series: *bad, values: '0+10x360'}
+      - {series: *fast, values: '0+1069x360'}
+    alert_rule_test:
+      - eval_time: 1h
+        alertname: MapAvailabilityBurn
+        exp_alerts:
+          - exp_labels: {severity: page, scenario: S1}
+            exp_annotations:
+              summary: 'Поиск машин на карте (S1). Доля ошибок превышает 0,72% и за час, и за последние 5 минут.'
+      - eval_time: 1h
+        alertname: MapLatencyBurn
+        exp_alerts:
+          - exp_labels: {severity: page, scenario: S1}
+            exp_annotations:
+              summary: 'Поиск машин на карте (S1). И за час, и за последние 5 минут доля запросов без результата за 800 мс превышает 14,4%.'
+
+  - name: Only the last five minutes above threshold
+    interval: 10s
+    input_series:
+      - {series: *ok, values: '0+100x330 33098+98x29'}
+      - {series: *bad, values: '0+0x330 2+2x29'}
+      - {series: *fast, values: '0+100x330 33080+80x29'}
+    alert_rule_test: *quiet
+
+  - name: Only the hour above threshold
+    interval: 10s
+    input_series:
+      - {series: *ok, values: '0+98x330 32440+100x29'}
+      - {series: *bad, values: '0+2x330 660+0x29'}
+      - {series: *fast, values: '0+80x330 26500+100x29'}
+    alert_rule_test: *quiet

@@ -12,7 +12,7 @@ spec:
   podMetricsEndpoints:
     - port: http-envoy-prom
       path: /stats/prometheus
-      interval: 15s
+      interval: 10s
       relabelings:
         - targetLabel: job
           replacement: fleet-gateway

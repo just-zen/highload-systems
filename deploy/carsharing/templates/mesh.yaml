@@ -1,3 +1,4 @@
+{{- if ne .Release.Namespace "istio-ingress" }}
 apiVersion: security.istio.io/v1
 kind: PeerAuthentication
 metadata:
@@ -34,3 +35,4 @@ spec:
       interval: 10s
       baseEjectionTime: 30s
       maxEjectionPercent: 20
+{{- end }}
