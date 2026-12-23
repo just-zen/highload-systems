@@ -27,7 +27,7 @@ Deployment_Node(dr, "eu-west-1", "Резервный регион AWS") {
     Container(nlbdr, "Резервный вход", "Managed NLB", "TCP 443")
   }
   Deployment_Node(kdr, "car-prod-standby", "Managed EKS, 3 зоны × 5 EC2") {
-    Container(copy, "Резерв приложений", "gateway × 9, city-service × 27–36, payment-worker × 3", "Те же настройки Istio, Prometheus и metrics-server")
+    Container(copy, "Резерв приложений", "gateway × 9, city-service × 27–36, payment-worker × 0", "Те же настройки Istio, Prometheus и metrics-server")
   }
   ContainerDb(rep, "База города × 10", "Managed Aurora, по 2 экземпляра", "До переключения доступна для чтения")
 }

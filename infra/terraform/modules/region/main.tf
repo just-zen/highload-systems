@@ -229,7 +229,16 @@ resource "aws_rds_cluster_instance" "postgres" {
   engine              = "aurora-postgresql"
   engine_version      = var.settings.version
   availability_zone   = each.value.zone
+  promotion_tier      = index(local.azs, each.value.zone)
   publicly_accessible = false
+}
+
+output "instance_hosts" {
+  value = {
+    for city in var.settings.cities : city => [
+      for az in sort(tolist(local.db_zones)) : aws_rds_cluster_instance.postgres["${city}-${az}"].endpoint
+    ]
+  }
 }
 
 output "endpoints" { value = { for k, v in aws_rds_cluster.city : k => v.endpoint } }
